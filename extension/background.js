@@ -8,7 +8,6 @@ browser.runtime.onInstalled.addListener(() => {
     title: "並列ダウンロードで保存",
     contexts: ["link"]
   });
-
   browser.contextMenus.create({
     id: "download-booster-current",
     title: "通常ダウンロードで保存",
@@ -24,17 +23,19 @@ browser.contextMenus.onClicked.addListener((info) => {
   }
 });
 
-async function getHistory() {
-  const result = await browser.storage.local.get({ [HISTORY_KEY]: [] });
-  return result[HISTORY_KEY];
-}
-
-async function saveEntry(entry) {
-  const history = await getHistory();
-  const index = history.findIndex((item) => item.id === entry.id);
-  if (index >= 0) history[index] = { ...history[index], ...entry };
-  else history.unshift(entry);
-  await browser.storage.local.set({ [HISTORY_KEY]: history.slice(0, MAX_HISTORY) });
+let historyQueue = Promise.resolve();
+function saveEntry(entry) {
+  // Serialize read/modify/write operations so concurrent progress messages
+  // cannot overwrite the final result with an older status.
+  historyQueue = historyQueue.then(async () => {
+    const result = await browser.storage.local.get({ [HISTORY_KEY]: [] });
+    const history = result[HISTORY_KEY];
+    const index = history.findIndex((item) => item.id === entry.id);
+    if (index >= 0) history[index] = { ...history[index], ...entry };
+    else history.unshift(entry);
+    await browser.storage.local.set({ [HISTORY_KEY]: history.slice(0, MAX_HISTORY) });
+  });
+  return historyQueue;
 }
 
 async function startDownload(url, parallel) {
@@ -68,32 +69,32 @@ async function startDownload(url, parallel) {
       fallback: Boolean(result.fallback),
       finishedAt: Date.now(),
       updatedAt: Date.now(),
-      ...(result.ok && result.total ? { received: result.total, total: result.total } : {})
+      ...(result.ok && Number.isFinite(result.total) ? { received: result.total, total: result.total } : {})
     });
-    try { port.disconnect(); } catch (_) { /* already disconnected */ }
+    try { port?.disconnect(); } catch (_) { /* already disconnected */ }
   };
 
   try {
     port = browser.runtime.connectNative(HOST);
     port.onMessage.addListener((message) => {
+      if (message.downloadId && message.downloadId !== id) return;
       if (message.type === "progress") {
         saveEntry({
           id,
           status: message.status || "downloading",
           message: message.message || "ダウンロード中",
-          received: message.received || 0,
+          received: Number.isFinite(message.received) ? message.received : 0,
           total: Number.isFinite(message.total) ? message.total : null,
           updatedAt: Date.now()
-        });
+        }).catch((error) => console.error("Could not save download progress", error));
       } else if (message.type === "result") {
         finish(message.result || { ok: false, error: "Native hostから不正な応答がありました" });
       }
     });
     port.onDisconnect.addListener(() => {
-      if (!settled) {
-        const reason = browser.runtime.lastError?.message || "Native hostとの接続が切断されました";
-        finish({ ok: false, error: reason });
-      }
+      if (settled) return;
+      const reason = port.error?.message || browser.runtime.lastError?.message || "補助プログラムが応答を返す前に接続を終了しました。インストーラーを再実行してFirefoxを再起動してください。";
+      finish({ ok: false, error: `Native hostとの接続が切断されました: ${reason}` });
     });
     port.postMessage({
       action: "download",
