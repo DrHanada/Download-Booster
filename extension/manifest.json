@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Download Booster",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "通常ダウンロードとRange対応の並列ダウンロードを切り替える",
   "permissions": ["contextMenus", "nativeMessaging", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
