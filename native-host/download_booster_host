@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3.14 /home/hanada/GitHub/Download-Booster/native-host/download_booster.py
