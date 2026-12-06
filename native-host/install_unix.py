@@ -3,7 +3,6 @@
 import json
 import os
 import shlex
-import shutil
 import stat
 import sys
 from pathlib import Path
@@ -51,7 +50,7 @@ def main():
     launcher = host_script.with_name("download_booster_host")
     launcher.write_text(
         "#!/bin/sh\n"
-        f"exec {shlex.quote(str(python))} {shlex.quote(str(host_script)}\n",
+        f"exec {shlex.quote(str(python))} {shlex.quote(str(host_script))}\n",
         encoding="utf-8",
     )
     launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
