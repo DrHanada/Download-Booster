@@ -7,23 +7,20 @@
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "scripts": ["background.js"] },
   "icons": {
-    "48": "icons/download-booster.png",
-    "96": "icons/download-booster.png",
-    "128": "icons/download-booster.png"
+    "475": "icons/download-booster.png"
   },
   "action": {
     "default_title": "Download Booster",
     "default_popup": "popup/popup.html",
-    "default_icon": {
-      "48": "icons/download-booster.png",
-      "96": "icons/download-booster.png",
-      "128": "icons/download-booster.png"
-    }
+    "default_icon": "icons/download-booster.png"
   },
   "browser_specific_settings": {
     "gecko": {
       "id": "download-booster@local",
-      "strict_min_version": "109.0"
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   }
 }
