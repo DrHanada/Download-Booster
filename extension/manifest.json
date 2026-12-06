@@ -6,9 +6,19 @@
   "permissions": ["contextMenus", "nativeMessaging", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "scripts": ["background.js"] },
+  "icons": {
+    "48": "icons/download-booster.png",
+    "96": "icons/download-booster.png",
+    "128": "icons/download-booster.png"
+  },
   "action": {
     "default_title": "Download Booster",
-    "default_popup": "popup/popup.html"
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "48": "icons/download-booster.png",
+      "96": "icons/download-booster.png",
+      "128": "icons/download-booster.png"
+    }
   },
   "browser_specific_settings": {
     "gecko": {
