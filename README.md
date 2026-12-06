@@ -1,5 +1,7 @@
 # Download-Booster
 
+**Version: 1.0.1**
+
 Firefox 109以降向けの、通常ダウンロードとHTTP Range並列ダウンロードを切り替える小さなアドオンです。Python Native Messagingホストを併用します。
 
 ## 構成
@@ -28,17 +30,15 @@ Firefox 109以降向けの、通常ダウンロードとHTTP Range並列ダウ�
 
 ツールバーのポップアップから保存先ディレクトリとモードを設定できます。ポップアップで選択したモードは設定保存用です。現在の右クリックメニューには明示的な通常／並列項目があります。
 
-## Native host が見つからない場合
+## 「Native hostとの接続が切断されました」と表示される場合
 
-「No such native application download_booster」は、ダウンロード先サーバーではなく、FirefoxがNative Messagingの登録ファイルを見つけられない場合に表示��れます。UbuntuのFirefox Snapでは通常の `~/.mozilla` とは別の設定領域を使うことがあるため、上記インストーラーを再実行して表示された登録先を確認してください。
+LinuxではFirefoxが制限された環境で起動され、シェルの `PATH` からPythonを見つけられないことがあります。最新の `install_unix.py` はインストーラーを実行したPythonの絶対パスを使う起動スクリプトを作成します。リポジトリを更新して、次を実行してください。
 
-それでも解決しない場合は、次を確認してください。
+```bash
+python3 native-host/install_unix.py
+```
 
-1. `python3 native-host/install_unix.py` がエラーなく完了し、Firefoxが読み込む `download_booster.json` が存在すること。
-2. 登録ファイル内の `path` が実際の `native-host/download_booster.py` の絶対パスであり、そのファイルが実行可能であること。
-3. `allowed_extensions` に `download-booster@local` が含まれていること。
-4. 一時アドオンを再読み込みした場合は、アドオンIDが `extension/manifest.json` の `browser_specific_settings.gecko.id` と一致すること。
-5. Firefoxを完全終了して再起動していること。
+Firefoxを完全終了して再起動した後、再度ダウンロードを試してください。Native hostの診断ログは `~/.cache/download-booster/native-host.log` に出力されます。接続が切れた場合、履歴にはFirefoxが返した具体的なエラー、またはこのログの確認先が表示されます。ログにはURLやダウンロード内容は記録しません。
 
 ## セキュリティ制約
 
