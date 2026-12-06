@@ -1,7 +1,7 @@
 {
   "name": "download_booster",
   "description": "Download Booster Native Messaging Host",
-  "path": "C:\\path\\to\\download_booster.py",
+  "path": "/ABSOLUTE/PATH/TO/Download-Booster/native-host/download_booster.py",
   "type": "stdio",
   "allowed_extensions": ["download-booster@local"]
 }
