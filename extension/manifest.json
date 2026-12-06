@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Download Booster",
+  "version": "0.1.0",
+  "description": "通常ダウンロードとRange対応の並列ダウンロードを切り替える",
+  "permissions": ["contextMenus", "nativeMessaging", "storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "scripts": ["background.js"] },
+  "action": {
+    "default_title": "Download Booster",
+    "default_popup": "popup/popup.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "download-booster@local",
+      "strict_min_version": "109.0"
+    }
+  }
+}
