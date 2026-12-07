@@ -7,12 +7,18 @@
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "scripts": ["background.js"] },
   "icons": {
-    "475": "icons/download-booster.png"
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
   },
   "action": {
     "default_title": "Download Booster",
     "default_popup": "popup/popup.html",
-    "default_icon": "icons/download-booster.png"
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "browser_specific_settings": {
     "gecko": {
