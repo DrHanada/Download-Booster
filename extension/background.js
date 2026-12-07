@@ -1,6 +1,7 @@
 const HOST = "download_booster";
 const HISTORY_KEY = "downloads";
 const MAX_HISTORY = 30;
+const activeDownloads = new Map();
 
 browser.runtime.onInstalled.addListener(() => {
   browser.contextMenus.create({ id: "download-booster-parallel", title: "並列ダウンロードで保存", contexts: ["link"] });
@@ -33,7 +34,7 @@ async function startDownload(url, parallel) {
     filename: url.split(/[/?#]/).filter(Boolean).pop() || url,
     mode: parallel ? "parallel" : "normal",
     status: "connecting",
-    message: "Native hostに接続しています",
+    message: "Native hostを起動しています",
     received: 0, total: null,
     startedAt: Date.now(), updatedAt: Date.now()
   };
@@ -41,13 +42,25 @@ async function startDownload(url, parallel) {
 
   let port;
   let settled = false;
+  let receivedFirstMessage = false;
+  const connectionTimer = setTimeout(() => {
+    if (!settled && !receivedFirstMessage) {
+      saveEntry({ id, status: "error", message: "Native hostから応答がありません。Windowsでは install_windows.bat を再実行し、Firefoxを再起動してください。", finishedAt: Date.now(), updatedAt: Date.now() });
+      settled = true;
+      try { port?.disconnect(); } catch (_) { /* already disconnected */ }
+      activeDownloads.delete(id);
+    }
+  }, 30000);
+
   const finish = async (result) => {
     if (settled) return;
     settled = true;
+    clearTimeout(connectionTimer);
+    activeDownloads.delete(id);
     await saveEntry({
       id,
-      status: result.ok ? "complete" : "error",
-      message: result.message || result.error || (result.ok ? "完了" : "失敗しました"),
+      status: result.cancelled ? "cancelled" : result.ok ? "complete" : "error",
+      message: result.message || result.error || (result.cancelled ? "キャンセルしました" : result.ok ? "完了" : "失敗しました"),
       path: result.path || "",
       mode: result.mode || entry.mode,
       fallback: Boolean(result.fallback),
@@ -59,8 +72,12 @@ async function startDownload(url, parallel) {
 
   try {
     port = browser.runtime.connectNative(HOST);
+    activeDownloads.set(id, { port, finish });
     port.onMessage.addListener((message) => {
-      if (message.type === "progress" && message.downloadId === id) {
+      receivedFirstMessage = true;
+      clearTimeout(connectionTimer);
+      if (message.downloadId !== id) return;
+      if (message.type === "progress") {
         saveEntry({
           id,
           status: message.status || "downloading",
@@ -69,24 +86,38 @@ async function startDownload(url, parallel) {
           total: Number.isFinite(message.total) ? message.total : null,
           updatedAt: Date.now()
         });
-      } else if (message.type === "result" && message.downloadId === id) {
+      } else if (message.type === "result") {
         finish(message.result || { ok: false, error: "Native hostから不正な応答がありました" });
       }
     });
     port.onDisconnect.addListener(() => {
+      clearTimeout(connectionTimer);
       if (settled) return;
       const runtimeError = browser.runtime.lastError;
-      const hostError = port.error?.message;
-      const reason = runtimeError?.message || hostError ||
-        "Native hostが予期せず終了しました。~/.cache/download-booster/native-host.log を確認してください";
+      const reason = runtimeError?.message || port.error?.message || "Native hostとの接続が切断されました";
       finish({ ok: false, error: reason });
     });
-    port.postMessage({
-      action: "download", downloadId: id, url,
-      saveDirectory: settings.saveDirectory,
-      parallel, connections: 4
-    });
+    port.postMessage({ action: "download", downloadId: id, url,
+      saveDirectory: settings.saveDirectory, parallel, connections: 4 });
   } catch (error) {
     await finish({ ok: false, error: `Native host を起動できません: ${error.message}` });
   }
 }
+
+async function cancelDownload(id) {
+  const active = activeDownloads.get(id);
+  if (!active) return;
+  await saveEntry({ id, status: "cancelling", message: "キャンセルしています…", updatedAt: Date.now() });
+  try {
+    active.port.postMessage({ action: "cancel", downloadId: id });
+  } catch (error) {
+    await active.finish({ cancelled: true, message: `キャンセルしました (${error.message})` });
+  }
+}
+
+browser.runtime.onMessage.addListener((message) => {
+  if (message?.action === "cancel-download" && typeof message.id === "string") {
+    return cancelDownload(message.id).then(() => ({ ok: true }));
+  }
+  return undefined;
+});
