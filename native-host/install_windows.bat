@@ -1,7 +1,13 @@
 @echo off
 setlocal
-set "MANIFEST=%LOCALAPPDATA%\Mozilla\NativeMessagingHosts\download_booster.json"
-if not exist "%LOCALAPPDATA%\Mozilla\NativeMessagingHosts" mkdir "%LOCALAPPDATA%\Mozilla\NativeMessagingHosts"
-copy /Y "%~dp0download_booster.json" "%MANIFEST%" >nul
-python --version >nul 2>&1 || (echo Python not found. Install Python and try again.& exit /b 1)
-echo Installed manifest: %MANIFEST%
+
+REM Prefer the Python launcher; fall back to python on PATH.
+py -3 "%~dp0install_windows.py"
+if not errorlevel 1 exit /b 0
+
+python "%~dp0install_windows.py"
+if not errorlevel 1 exit /b 0
+
+echo ERROR: Python 3 was not found or the native host installation failed.
+echo Install Python 3, then run this installer again.
+exit /b 1

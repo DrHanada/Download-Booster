@@ -1,6 +1,6 @@
 # Download-Booster
 
-**Version: 0.1.1**
+**Version: 0.2.0**
 
 Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロードを切り替えるアドオンです。Python Native Messagingホストを併用します。
 
@@ -9,28 +9,29 @@ Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロード
 - `extension/`: Firefox拡張機能
 - `native-host/download_booster.py`: ダウンロード処理
 - `native-host/install_unix.py`: Linux/macOSでNative Messagingホストを登録
-- `native-host/install_windows.bat`: WindowsでNative Messagingホストを登録
+- `native-host/install_windows.bat` と `install_windows.py`: WindowsでNative Messagingホストを登録
 
 ## セットアップ
 
 1. Python 3をインストールし、このリポジトリをローカルに保存します。
-2. Windows PowerShellでは、リポジトリのルートで次のように実行します。PowerShellはカレントディレクトリのコマンドを名前だけでは実行しないため、` .\ `（ドットとバックスラッシュ）を付けてください。
+2. Windows PowerShellでは、リポジトリのルートから次を実行します。
 
    ```powershell
    .\native-host\install_windows.bat
    ```
 
-   コマンドプロンプト（cmd.exe）では次のように実行できます。
+   インストーラーは、実行中のPythonの絶対パスとホストスクリプトを含むNative Messagingマニフェストを作成し、現在のWindowsユーザーのFirefox用レジストリキーに登録します。単にJSONファイルを配置するだけではFirefoxにホストが登録されないため、このインストーラーを使用してください。
 
-   ```cmd
-   native-host\install_windows.bat
+   Linux/macOSではリポジトリのルートから次を実行します。
+
+   ```bash
+   python3 native-host/install_unix.py
    ```
 
-   Linux/macOSではリポジトリのルートから `python3 native-host/install_unix.py` を実行します。
-3. Firefoxで `about:debugging#/runtime/this-firefox` を開き、「一時的なアドオンを読み込む」から `extension/manifest.json` を選択します。
+3. Firefoxで `about:debugging#/runtime/this-firefox` を開き、「一時的なアドオンを読み込む」から `extension/manifest.json` を選択します。AMO署名済みアドオンを使う場合は、署名済みXPIをインストールします。
 4. Firefoxを完全に終了して再起動します。
 
-インストーラーが実際のホストパスを含むNative Messagingマニフェストを生成します。リポジトリを移動した場合はインストーラーを再実行してください。
+リポジトリを別の場所へ移動した場合は、該当OSのインストーラーを再実行してください。Windowsの登録は現在のユーザーのみ対象です。
 
 ## 使用方法
 
@@ -43,7 +44,7 @@ Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロード
 
 ## トラブルシューティング
 
-「Native hostとの接続が切断されました」と表示される場合は、Linux/macOSでは `python3 native-host/install_unix.py` を再実行し、Firefoxを完全終了して再起動してください。診断ログは `~/.cache/download-booster/native-host.log` にあります。詳細は [docs/native-host-troubleshooting.md](docs/native-host-troubleshooting.md) を参照してください。
+「No such native application download_booster」と表示される場合は、Windowsでは `install_windows.bat` を再実行し、出力されたマニフェストの場所を確認してからFirefoxを完全終了・再起動してください。Native hostのエラーはLinux/macOSでは `~/.cache/download-booster/native-host.log` に記録されます。詳細は [docs/native-host-troubleshooting.md](docs/native-host-troubleshooting.md) を参照してください。
 
 ## 制約・プライバシー
 
