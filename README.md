@@ -1,6 +1,6 @@
 # Download-Booster
 
-**Version: 0.1.0**
+**Version: 0.1.1**
 
 Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロードを切り替えるアドオンです。Python Native Messagingホストを併用します。
 
@@ -14,7 +14,19 @@ Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロード
 ## セットアップ
 
 1. Python 3をインストールし、このリポジトリをローカルに保存します。
-2. Linux/macOSではリポジトリのルートから `python3 native-host/install_unix.py` を実行します。Windowsでは `native-host/install_windows.bat` を実行します。
+2. Windows PowerShellでは、リポジトリのルートで次のように実行します。PowerShellはカレントディレクトリのコマンドを名前だけでは実行しないため、` .\ `（ドットとバックスラッシュ）を付けてください。
+
+   ```powershell
+   .\native-host\install_windows.bat
+   ```
+
+   コマンドプロンプト（cmd.exe）では次のように実行できます。
+
+   ```cmd
+   native-host\install_windows.bat
+   ```
+
+   Linux/macOSではリポジトリのルートから `python3 native-host/install_unix.py` を実行します。
 3. Firefoxで `about:debugging#/runtime/this-firefox` を開き、「一時的なアドオンを読み込む」から `extension/manifest.json` を選択します。
 4. Firefoxを完全に終了して再起動します。
 
@@ -24,7 +36,7 @@ Firefox向けの、通常ダウンロードとHTTP Range並列ダウンロード
 
 ページ上のリンクを右クリックし、次のいずれかを選択します。
 
-- **���列ダウンロードで保存**: Range対応を確認し、対応時は分割ダウンロードします。Range非対応や並列転送失敗時は通常方式へフォールバックします。
+- **並列ダウンロードで保存**: Range対応を確認し、対応時は分割ダウンロードします。Range非対応や並列転送失敗時は通常方式へフォールバックします。
 - **通常ダウンロードで保存**: 通常方式でダウンロードします。
 
 ツールバーのポップアップではモードと保存先を設定でき、ダウンロードの進捗・履歴も確認できます。履歴は拡張機能のローカルストレージに最大30件保存されます。
