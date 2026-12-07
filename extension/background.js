@@ -42,13 +42,10 @@ async function startDownload(url, parallel) {
 
   let port;
   let settled = false;
-  let receivedFirstMessage = false;
+  let receivedReady = false;
   const connectionTimer = setTimeout(() => {
-    if (!settled && !receivedFirstMessage) {
-      saveEntry({ id, status: "error", message: "Native hostから応答がありません。Windowsでは install_windows.bat を再実行し、Firefoxを再起動してください。", finishedAt: Date.now(), updatedAt: Date.now() });
-      settled = true;
-      try { port?.disconnect(); } catch (_) { /* already disconnected */ }
-      activeDownloads.delete(id);
+    if (!settled && !receivedReady) {
+      finish({ ok: false, error: "Native hostから起動応答がありません。Windowsのlauncher.logとnative-host.logを確認してください。" });
     }
   }, 30000);
 
@@ -74,10 +71,16 @@ async function startDownload(url, parallel) {
     port = browser.runtime.connectNative(HOST);
     activeDownloads.set(id, { port, finish });
     port.onMessage.addListener((message) => {
-      receivedFirstMessage = true;
-      clearTimeout(connectionTimer);
+      if (message.type === "ready") {
+        receivedReady = true;
+        clearTimeout(connectionTimer);
+        saveEntry({ id, status: "checking", message: "Native host起動済み。ダウンロード要求を処理しています", updatedAt: Date.now() });
+        return;
+      }
       if (message.downloadId !== id) return;
       if (message.type === "progress") {
+        receivedReady = true;
+        clearTimeout(connectionTimer);
         saveEntry({
           id,
           status: message.status || "downloading",
@@ -108,11 +111,8 @@ async function cancelDownload(id) {
   const active = activeDownloads.get(id);
   if (!active) return;
   await saveEntry({ id, status: "cancelling", message: "キャンセルしています…", updatedAt: Date.now() });
-  try {
-    active.port.postMessage({ action: "cancel", downloadId: id });
-  } catch (error) {
-    await active.finish({ cancelled: true, message: `キャンセルしました (${error.message})` });
-  }
+  try { active.port.postMessage({ action: "cancel", downloadId: id }); }
+  catch (error) { await active.finish({ cancelled: true, message: `キャンセルしました (${error.message})` }); }
 }
 
 browser.runtime.onMessage.addListener((message) => {

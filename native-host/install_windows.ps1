@@ -21,9 +21,7 @@ function ConvertTo-CSharpLiteral([string]$value) {
   return '"' + $value.Replace('\', '\\').Replace('"', '\"') + '"'
 }
 
-# Firefox launches a native host executable directly; a Python script plus an
-# undocumented manifest "args" field is not a portable native host. Build a
-# small managed executable that relays the browser's stdio to Python.
+$logPath = Join-Path $env:LOCALAPPDATA 'Download-Booster\logs\launcher.log'
 $source = @'
 using System;
 using System.Diagnostics;
@@ -34,6 +32,17 @@ public static class DownloadBoosterHost
 {
     private const string PythonPath = __PYTHON_PATH__;
     private const string ScriptPath = __SCRIPT_PATH__;
+    private const string LogPath = __LOG_PATH__;
+
+    private static void Log(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LogPath));
+            File.AppendAllText(LogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + text + Environment.NewLine);
+        }
+        catch { }
+    }
 
     private static string QuoteArgument(string value)
     {
@@ -42,6 +51,7 @@ public static class DownloadBoosterHost
 
     public static int Main()
     {
+        Log("Launcher started; starting Python host.");
         var start = new ProcessStartInfo();
         start.FileName = PythonPath;
         start.Arguments = QuoteArgument(ScriptPath);
@@ -50,34 +60,78 @@ public static class DownloadBoosterHost
         start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
-
         using (var process = new Process())
         {
             process.StartInfo = start;
-            if (!process.Start()) return 1;
-
-            Task input = Task.Run(() => {
-                try { Console.OpenStandardInput().CopyTo(process.StandardInput.BaseStream); }
-                finally { process.StandardInput.Close(); }
-            });
-            Task output = process.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
-            Task errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
-
-            process.WaitForExit();
-            Task.WaitAll(input, output, errors);
-            return process.ExitCode;
+            try
+            {
+                if (!process.Start()) { Log("Python process did not start."); return 1; }
+                Log("Python process started; pid=" + process.Id);
+                Task input = Task.Run(() => {
+                    byte[] buffer = new byte[4096];
+                    try
+                    {
+                        Stream source = Console.OpenStandardInput();
+                        while (true)
+                        {
+                            int count = source.Read(buffer, 0, buffer.Length);
+                            if (count == 0) break;
+                            process.StandardInput.BaseStream.Write(buffer, 0, count);
+                            process.StandardInput.BaseStream.Flush();
+                            Log("Forwarded " + count + " request bytes to Python.");
+                        }
+                    }
+                    catch (Exception ex) { Log("Input relay error: " + ex); }
+                    finally { try { process.StandardInput.Close(); } catch { } }
+                });
+                Task output = Task.Run(() => {
+                    byte[] buffer = new byte[4096];
+                    try
+                    {
+                        Stream source = process.StandardOutput.BaseStream;
+                        Stream destination = Console.OpenStandardOutput();
+                        while (true)
+                        {
+                            int count = source.Read(buffer, 0, buffer.Length);
+                            if (count == 0) break;
+                            destination.Write(buffer, 0, count);
+                            destination.Flush();
+                            Log("Forwarded " + count + " response bytes to Firefox.");
+                        }
+                    }
+                    catch (Exception ex) { Log("Output relay error: " + ex); }
+                });
+                Task errors = Task.Run(() => {
+                    try
+                    {
+                        string line;
+                        while ((line = process.StandardError.ReadLine()) != null) Log("Python stderr: " + line);
+                    }
+                    catch (Exception ex) { Log("Stderr relay error: " + ex); }
+                });
+                process.WaitForExit();
+                Task.WaitAll(input, output, errors);
+                Log("Python host exited with code " + process.ExitCode + ".");
+                return process.ExitCode;
+            }
+            catch (Exception ex)
+            {
+                Log("Launcher failure: " + ex);
+                return 1;
+            }
         }
     }
 }
 '@
 $source = $source.Replace('__PYTHON_PATH__', (ConvertTo-CSharpLiteral $pythonPath))
 $source = $source.Replace('__SCRIPT_PATH__', (ConvertTo-CSharpLiteral $pythonScript))
+$source = $source.Replace('__LOG_PATH__', (ConvertTo-CSharpLiteral $logPath))
 
 try {
   Add-Type -TypeDefinition $source -OutputAssembly $launcherPath -OutputType ConsoleApplication -ErrorAction Stop
 } catch {
   Write-Error "Could not build the Native Messaging launcher: $($_.Exception.Message)"
-  Write-Error 'The installer uses the .NET compiler included with Windows PowerShell. Run it from Windows PowerShell 5.1.'
+  Write-Error 'Run this installer from Windows PowerShell 5.1.'
   exit 1
 }
 
@@ -107,10 +161,9 @@ foreach ($view in $views) {
     finally { $key.Dispose() }
   } finally { $baseKey.Dispose() }
 }
-
 Write-Host 'Download Booster Native Messaging host installed.'
 Write-Host "Manifest: $manifestPath"
 Write-Host "Launcher: $launcherPath"
 Write-Host "Python:   $pythonPath"
-Write-Host 'Registry: registered for 32-bit and 64-bit Firefox (current user).'
+Write-Host "Launcher diagnostics: $logPath"
 Write-Host 'Fully quit and restart Firefox before testing.'
